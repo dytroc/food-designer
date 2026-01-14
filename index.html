@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+    <title>Food Item Manager</title>
+    <style>
+        .form-card { background-color: rgba(0, 0, 0, 0.05); border-radius: 24px; padding: 1.5rem; margin-bottom: 1rem; }
+        [data-theme="dark"] .form-card { background-color: rgba(255, 255, 255, 0.05); }
+        .food-item-details { margin-bottom: 1rem; }
+    </style>
+</head>
+<body>
+    <main class="container">
+        <section class="form-card">
+            <fieldset>
+                <textarea id="ioText" placeholder="id:name:model:stack:type:sellable (한 줄에 하나씩)" aria-label="데이터 입출력"></textarea>
+                <div class="grid">
+                    <button onclick="importData()">임포트</button>
+                    <button class="outline" onclick="exportData()">내보내기 (텍스트 생성)</button>
+                </div>
+            </fieldset>
+        </section>
+
+        <section class="form-card">
+            <form id="addForm" onsubmit="addFood(event)">
+                <div class="grid">
+                    <label>음식명 <input name="itemname" placeholder="예: 철" required></label>
+                    <label>음식 ID <input name="itemid" placeholder="예: iron" required></label>
+                </div>
+                <div class="grid">
+                    <label>음식 모델 <input name="itemtype" placeholder="예: iron_ingot" required></label>
+                    <label>스택 크기 <input type="number" name="stacksize" value="64" required></label>
+                </div>
+                <label>음식 등급
+                    <select name="rarity" required>
+                        <option value="식재료">식재료</option>
+                        <option value="일반 요리">일반 요리</option>
+                        <option value="희귀 요리">희귀 요리</option>
+                        <option value="고급 요리">고급 요리</option>
+                        <option value="전설 요리">전설 요리</option>
+                    </select>
+                </label>
+                <label><input type="checkbox" name="cansell" checked> 판매 가능 여부</label>
+                <button type="submit">목록에 추가하기</button>
+            </form>
+        </section>
+
+        <hr>
+
+        <section id="food_list"></section>
+    </main>
+
+    <script>
+        let foods = [];
+
+        // Add food to the list
+        function addFood(e) {
+            e.preventDefault();
+            const fd = new FormData(e.target);
+            const newItem = {
+                id: fd.get('itemid'),
+                name: fd.get('itemname'),
+                model: fd.get('itemtype'),
+                stack: fd.get('stacksize'),
+                type: fd.get('rarity'),
+                sellable: fd.get('cansell') === 'on'
+            };
+            foods.push(newItem);
+            renderList();
+            e.target.reset();
+        }
+
+        // Render the UI list
+        function renderList() {
+            const container = document.getElementById('food_list');
+            container.innerHTML = '';
+
+            foods.forEach((item, index) => {
+                const details = document.createElement('details');
+                details.className = 'food-item-details';
+                
+                // Color mapping for preview
+                const colors = { "식재료":"#ffffff", "일반 요리":"#55ff55", "희귀 요리":"#aa00aa", "고급 요리":"#55ffff", "전설 요리":"#ffaa00" };
+                const displayColor = colors[item.type] || "inherit";
+
+                details.innerHTML = `
+                    <summary style="color: ${displayColor}">
+                        <strong>${item.name}</strong> (${item.id}) - ${item.type}
+                    </summary>
+                    <div class="form-card">
+                        <div class="grid">
+                            <label>명칭 <input value="${item.name}" onchange="updateItem(${index}, 'name', this.value)"></label>
+                            <label>ID <input value="${item.id}" onchange="updateItem(${index}, 'id', this.value)"></label>
+                        </div>
+                        <div class="grid">
+                            <label>모델 <input value="${item.model}" onchange="updateItem(${index}, 'model', this.value)"></label>
+                            <label>스택 <input type="number" value="${item.stack}" onchange="updateItem(${index}, 'stack', this.value)"></label>
+                        </div>
+                        <button class="secondary" onclick="deleteItem(${index})">삭제</button>
+                    </div>
+                `;
+                container.appendChild(details);
+                container.appendChild(document.createElement('hr'));
+            });
+        }
+
+        function updateItem(index, key, value) {
+            foods[index][key] = value;
+        }
+
+        function deleteItem(index) {
+            foods.splice(index, 1);
+            renderList();
+        }
+
+        // Export to the PowerShell-ready colon format
+        function exportData() {
+            const lines = foods.map(f => `${f.id}:${f.name}:${f.model}:${f.stack}:${f.type}:${f.sellable}`);
+            document.getElementById('ioText').value = lines.join('\n');
+        }
+
+        // Import from the colon format
+        function importData() {
+            const raw = document.getElementById('ioText').value.trim();
+            if (!raw) return;
+            
+            const lines = raw.split('\n');
+            foods = lines.map(line => {
+                const p = line.split(':');
+                return {
+                    id: p[0], name: p[1], model: p[2], stack: p[3], type: p[4], sellable: p[5] === 'true'
+                };
+            });
+            renderList();
+        }
+    </script>
+</body>
+</html>
